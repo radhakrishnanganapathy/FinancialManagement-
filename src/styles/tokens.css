@@ -1,0 +1,73 @@
+:root {
+  /* Light mode palette from 03_UI_UX_Design_Flow.docx */
+  --bg: #F8FAF7;
+  --surface: #FFFFFF;
+  --surface-alt: #F1F5EF;
+  --surface-hover: #E9EFE6;
+  --border: #DCE4D8;
+  --border-strong: #C3D0BE;
+
+  --sage: #9CAB84;
+  --sage-soft: rgba(156, 171, 132, 0.18);
+  --primary: #365743;
+  --primary-hover: #2B4635;
+  --primary-soft: rgba(54, 87, 67, 0.1);
+  --primary-text: #FFFFFF;
+
+  --text: #202A24;
+  --text-secondary: #526158;
+  --text-muted: #6C7A71;
+
+  --income: #1E7B4C;
+  --income-bg: #E7F5ED;
+  --expense: #B94A48;
+  --expense-bg: #FCECEC;
+  --pending: #B87314;
+  --pending-bg: #FEF4E4;
+  --info: #2C6780;
+  --info-bg: #E8F3F8;
+
+  --radius: 12px;
+  --radius-sm: 8px;
+  --radius-pill: 999px;
+  --shadow-sm: 0 1px 2px rgba(32, 42, 36, 0.05);
+  --shadow-md: 0 6px 20px rgba(32, 42, 36, 0.08);
+  --shadow-lg: 0 16px 40px rgba(32, 42, 36, 0.16);
+
+  --sidebar-w: 232px;
+  --topbar-h: 64px;
+  --bottombar-h: 66px;
+}
+
+[data-theme="dark"] {
+  --bg: #121814;
+  --surface: #1E2922;
+  --surface-alt: #25332A;
+  --surface-hover: #2C3D32;
+  --border: #2E3F34;
+  --border-strong: #3E5446;
+
+  --sage: #9CAB84;
+  --sage-soft: rgba(156, 171, 132, 0.16);
+  --primary: #4C7A5E;
+  --primary-hover: #5A8D6E;
+  --primary-soft: rgba(76, 122, 94, 0.22);
+  --primary-text: #FFFFFF;
+
+  --text: #ECF2ED;
+  --text-secondary: #B8C7BC;
+  --text-muted: #8FA195;
+
+  --income: #4FD18B;
+  --income-bg: rgba(79, 209, 139, 0.14);
+  --expense: #F07B78;
+  --expense-bg: rgba(240, 123, 120, 0.15);
+  --pending: #F2B24C;
+  --pending-bg: rgba(242, 178, 76, 0.15);
+  --info: #6EC1E4;
+  --info-bg: rgba(110, 193, 228, 0.14);
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --shadow-md: 0 6px 20px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.5);
+}
