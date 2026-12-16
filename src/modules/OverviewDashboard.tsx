@@ -11,13 +11,16 @@ import {
   Wallet,
 } from 'lucide-react';
 import {
+  AssetItem,
   BusinessTab,
   DateRangePreset,
   FarmTab,
   HomeTab,
   LangMode,
+  LoanItem,
   ModuleId,
   ProductStock,
+  SavingItem,
   ShopProfile,
 } from '../types/app';
 import { DECEMBER_SALES_TREND } from '../data/mockData';
@@ -28,9 +31,12 @@ interface OverviewDashboardProps {
   dateRange: DateRangePreset;
   stock: ProductStock[];
   shops: ShopProfile[];
+  loans: LoanItem[];
+  savings: SavingItem[];
+  assets: AssetItem[];
   totalLoanPrincipal: number;
+  onPayLoanManual: (loanId: string) => void;
   onNavigateModule: (mod: ModuleId, subTab?: HomeTab | BusinessTab | FarmTab) => void;
-  onOpenQuickAdd: () => void;
 }
 
 export const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
@@ -38,12 +44,19 @@ export const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
   dateRange,
   stock,
   shops,
+  loans,
+  savings,
+  assets,
   totalLoanPrincipal,
+  onPayLoanManual,
   onNavigateModule,
-  onOpenQuickAdd,
 }) => {
   const [chartMetric, setChartMetric] = useState<'amount' | 'kg'>('amount');
   const [hoveredDay, setHoveredDay] = useState<number | null>(null);
+  const [hoveredNwIdx, setHoveredNwIdx] = useState<number | null>(null);
+  const [paidLoanIds, setPaidLoanIds] = useState<Record<string, boolean>>({});
+
+  const manualDueLoans = loans.filter((l) => l.paymentMode === 'Manual' && l.status !== 'Settled');
 
   // Scale operating metrics lightly by selected date range for realistic static preview
   const multiplier =
@@ -54,6 +67,44 @@ export const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
   const expensesPaid = Math.round(52000 * multiplier);
   const netCash = incomeReceived - expensesPaid;
   const upcomingDues = 12000;
+
+  const totalAssets = assets.reduce((s, a) => s + a.currentValue, 0);
+  const totalSavings = savings.reduce((s, x) => s + x.totalSaved, 0);
+  const grossWealth = totalAssets + totalSavings;
+  const netWorth = grossWealth - totalLoanPrincipal;
+  const debtRatio = grossWealth > 0 ? Math.min(100, Math.round((totalLoanPrincipal / grossWealth) * 100)) : 0;
+
+  // 6-month Net Worth trajectory ending at current live Net Worth
+  const netWorthSeries = [
+    { label: 'Jul', assets: Math.round(totalAssets * 0.96), savings: Math.max(0, totalSavings - 28000), loans: totalLoanPrincipal + 55000 },
+    { label: 'Aug', assets: Math.round(totalAssets * 0.97), savings: Math.max(0, totalSavings - 21000), loans: totalLoanPrincipal + 42000 },
+    { label: 'Sep', assets: Math.round(totalAssets * 0.98), savings: Math.max(0, totalSavings - 16000), loans: totalLoanPrincipal + 31000 },
+    { label: 'Oct', assets: Math.round(totalAssets * 0.985), savings: Math.max(0, totalSavings - 11000), loans: totalLoanPrincipal + 20000 },
+    { label: 'Nov', assets: Math.round(totalAssets * 0.995), savings: Math.max(0, totalSavings - 5500), loans: totalLoanPrincipal + 9000 },
+    { label: 'Dec', assets: totalAssets, savings: totalSavings, loans: totalLoanPrincipal },
+  ].map((pt) => ({ ...pt, nw: pt.assets + pt.savings - pt.loans }));
+
+  const nwMin = Math.min(...netWorthSeries.map((p) => p.nw));
+  const nwMax = Math.max(...netWorthSeries.map((p) => p.nw));
+  const nwPad = Math.max(50000, Math.round((nwMax - nwMin) * 0.25));
+  const nwLow = Math.max(0, nwMin - nwPad);
+  const nwHigh = nwMax + nwPad;
+  const nwSpan = Math.max(1, nwHigh - nwLow);
+  const nwW = 760;
+  const nwH = 180;
+  const nwPadL = 58;
+  const nwPadR = 24;
+  const nwPadT = 16;
+  const nwPadB = 28;
+  const nwPlotW = nwW - nwPadL - nwPadR;
+  const nwPlotH = nwH - nwPadT - nwPadB;
+  const getNwX = (i: number) => nwPadL + (i / (netWorthSeries.length - 1)) * nwPlotW;
+  const getNwY = (val: number) => nwPadT + nwPlotH - ((val - nwLow) / nwSpan) * nwPlotH;
+  const nwLinePath = netWorthSeries
+    .map((pt, i) => `${i === 0 ? 'M' : 'L'} ${getNwX(i).toFixed(1)} ${getNwY(pt.nw).toFixed(1)}`)
+    .join(' ');
+  const nwAreaPath = `${nwLinePath} L ${getNwX(netWorthSeries.length - 1).toFixed(1)} ${(nwPadT + nwPlotH).toFixed(1)} L ${getNwX(0).toFixed(1)} ${(nwPadT + nwPlotH).toFixed(1)} Z`;
+  const hoveredNw = hoveredNwIdx !== null ? netWorthSeries[hoveredNwIdx] : null;
 
   // Last 5 distinct shops sold to
   const lastFiveShops = [...shops]
@@ -95,6 +146,149 @@ export const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
 
   return (
     <div>
+      {/* Financial Status / Net Worth Tracker */}
+      <div className="card" style={{ marginBottom: 16 }}>
+        <div className="card-header" style={{ flexWrap: 'wrap' }}>
+          <div>
+            <h2 className="card-title">Financial Status &amp; Net Worth Tracker</h2>
+            <div className="text-muted">Assets + Savings − Outstanding Loans (with current period cash flow)</div>
+          </div>
+          <div style={{ textAlign: 'right' }}>
+            <div className="text-muted">Estimated Net Worth</div>
+            <div className="kpi-value" style={{ color: netWorth >= 0 ? 'var(--income)' : 'var(--expense)' }}>
+              {formatINR(netWorth)}
+            </div>
+          </div>
+        </div>
+
+        {/* Visual Assets vs Debt bar */}
+        <div style={{ height: 10, borderRadius: 99, background: 'var(--income-bg)', overflow: 'hidden', marginBottom: 12 }}>
+          <div
+            style={{
+              width: `${100 - debtRatio}%`,
+              height: '100%',
+              background: 'var(--income)',
+              borderRadius: 99,
+            }}
+          />
+        </div>
+
+        <div className="kpi-grid">
+          <div
+            style={{ padding: '10px 12px', borderRadius: 8, background: 'var(--surface-alt)', cursor: 'pointer' }}
+            onClick={() => onNavigateModule('home', 'assets')}
+          >
+            <div className="text-muted">Total Assets</div>
+            <strong className="text-income" style={{ fontSize: 17 }}>{formatINR(totalAssets)}</strong>
+            <div className="text-muted">{assets.length} items</div>
+          </div>
+          <div
+            style={{ padding: '10px 12px', borderRadius: 8, background: 'var(--surface-alt)', cursor: 'pointer' }}
+            onClick={() => onNavigateModule('home', 'savings')}
+          >
+            <div className="text-muted">Total Savings</div>
+            <strong className="text-income" style={{ fontSize: 17 }}>{formatINR(totalSavings)}</strong>
+            <div className="text-muted">{savings.length} ledgers</div>
+          </div>
+          <div
+            style={{ padding: '10px 12px', borderRadius: 8, background: 'var(--surface-alt)', cursor: 'pointer' }}
+            onClick={() => onNavigateModule('home', 'loans')}
+          >
+            <div className="text-muted">Loans (Liability)</div>
+            <strong className="text-expense" style={{ fontSize: 17 }}>−{formatINR(totalLoanPrincipal)}</strong>
+            <div className="text-muted">{debtRatio}% of gross wealth</div>
+          </div>
+          <div
+            style={{ padding: '10px 12px', borderRadius: 8, background: 'var(--surface-alt)', cursor: 'pointer' }}
+            onClick={() => onNavigateModule('home', 'transactions')}
+          >
+            <div className="text-muted">Period Net Cash (In − Out)</div>
+            <strong style={{ fontSize: 17, color: netCash >= 0 ? 'var(--income)' : 'var(--expense)' }}>
+              {netCash >= 0 ? '+' : ''}{formatINR(netCash)}
+            </strong>
+            <div className="text-muted">{formatCompactINR(incomeReceived)} in / {formatCompactINR(expensesPaid)} out</div>
+          </div>
+        </div>
+
+        {/* Net Worth Trend Graph (6 Months) */}
+        <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--border)' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+            <span style={{ fontWeight: 600, fontSize: 14 }}>Net Worth Trend (6 Months)</span>
+            <span className="text-muted">Hover / tap points for breakdown</span>
+          </div>
+          <div style={{ overflowX: 'auto' }}>
+            <svg
+              viewBox={`0 0 ${nwW} ${nwH}`}
+              style={{ width: '100%', minWidth: 420, height: 'auto', display: 'block' }}
+              role="img"
+              aria-label="6-month Net Worth trend graph"
+            >
+              {[0, 0.5, 1].map((frac) => {
+                const val = Math.round(nwLow + nwSpan * frac);
+                const y = getNwY(val);
+                return (
+                  <g key={frac}>
+                    <line x1={nwPadL} y1={y} x2={nwW - nwPadR} y2={y} stroke="var(--border)" strokeDasharray="3 3" />
+                    <text x={nwPadL - 8} y={y + 4} textAnchor="end" fontSize="11" fill="var(--text-muted)">
+                      {formatCompactINR(val)}
+                    </text>
+                  </g>
+                );
+              })}
+
+              <path d={nwAreaPath} fill="var(--income-bg)" opacity="0.65" />
+              <path d={nwLinePath} fill="none" stroke="var(--income)" strokeWidth="2.5" strokeLinecap="round" />
+
+              {netWorthSeries.map((pt, i) => {
+                const cx = getNwX(i);
+                const cy = getNwY(pt.nw);
+                const isHov = hoveredNwIdx === i;
+                return (
+                  <g key={pt.label}>
+                    <text x={cx} y={nwH - 6} textAnchor="middle" fontSize="11" fill="var(--text-muted)">
+                      {pt.label}
+                    </text>
+                    <circle
+                      cx={cx}
+                      cy={cy}
+                      r={isHov ? 6 : 4.5}
+                      fill="var(--income)"
+                      stroke="var(--surface)"
+                      strokeWidth="2"
+                      style={{ cursor: 'pointer' }}
+                      onMouseEnter={() => setHoveredNwIdx(i)}
+                      onMouseLeave={() => setHoveredNwIdx(null)}
+                      onClick={() => setHoveredNwIdx(i)}
+                    />
+                  </g>
+                );
+              })}
+            </svg>
+          </div>
+          {hoveredNw && (
+            <div
+              style={{
+                marginTop: 6,
+                padding: '6px 10px',
+                borderRadius: 8,
+                background: 'var(--surface-alt)',
+                border: '1px solid var(--border)',
+                fontSize: 13,
+                display: 'inline-flex',
+                flexWrap: 'wrap',
+                gap: 12,
+              }}
+            >
+              <strong>{hoveredNw.label} 2026</strong>
+              <span className="text-income">Net Worth: {formatINR(hoveredNw.nw)}</span>
+              <span>Assets: {formatCompactINR(hoveredNw.assets)}</span>
+              <span>Savings: {formatCompactINR(hoveredNw.savings)}</span>
+              <span className="text-expense">Loans: −{formatCompactINR(hoveredNw.loans)}</span>
+            </div>
+          )}
+        </div>
+      </div>
+
       {/* Top KPI Grid (Point-in-time + Period totals) */}
       <div className="kpi-grid">
         <div
@@ -180,6 +374,57 @@ export const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
           <div className="kpi-sub">Due in next 15 days • Tap to view loan schedule</div>
         </div>
       </div>
+
+      {/* Manual Loan Dues (Click Pay to record under Expenses → Loan) */}
+      {manualDueLoans.length > 0 && (
+        <div className="card" style={{ marginBottom: 16 }}>
+          <div className="card-header">
+            <h3 className="card-title">Manual Loan Dues</h3>
+            <button className="btn btn-sm" onClick={() => onNavigateModule('home', 'loans')}>
+              All Loans →
+            </button>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {manualDueLoans.map((loan) => {
+              const isPaid = Boolean(paidLoanIds[loan.id]);
+              return (
+                <div
+                  key={loan.id}
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: 10,
+                    padding: '10px 12px',
+                    borderRadius: 8,
+                    background: 'var(--surface-alt)',
+                  }}
+                >
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontWeight: 600 }}>{loan.lender}</div>
+                    <div className="text-muted">
+                      {loan.type} • Due {loan.nextDueDate ?? 'Flexible'}
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
+                    <strong>{formatINR(loan.nextDueAmount)}</strong>
+                    <button
+                      className={`btn btn-sm ${isPaid ? '' : 'btn-primary'}`}
+                      disabled={isPaid}
+                      onClick={() => {
+                        onPayLoanManual(loan.id);
+                        setPaidLoanIds((prev) => ({ ...prev, [loan.id]: true }));
+                      }}
+                    >
+                      {isPaid ? 'Paid ✓' : 'Pay'}
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Module Summary Row (Home / Business / Farm side-by-side) */}
       <div className="kpi-grid-3">
@@ -407,9 +652,6 @@ export const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
           <div style={{ marginTop: 12, display: 'flex', gap: 8 }}>
             <button className="btn btn-sm" onClick={() => onNavigateModule('business', 'sales')}>
               See all sales →
-            </button>
-            <button className="btn btn-sm btn-primary" onClick={onOpenQuickAdd}>
-              + Quick Add
             </button>
           </div>
         </div>

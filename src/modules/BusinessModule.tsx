@@ -2,11 +2,8 @@ import React, { useState } from 'react';
 import {
   AlertTriangle,
   CheckCheck,
-  Factory,
   Package,
   Plus,
-  ShoppingBag,
-  Users,
 } from 'lucide-react';
 import {
   BusinessSale,
@@ -100,25 +97,6 @@ export const BusinessModule: React.FC<BusinessModuleProps> = ({
 
   return (
     <div>
-      {/* Quick Actions */}
-      <div className="quick-actions">
-        <button className="btn btn-primary" onClick={() => setShowNewSale(true)}>
-          <Plus size={16} /> New Sale
-        </button>
-        <button className="btn" onClick={() => setShowProduction(true)}>
-          <Factory size={16} /> End-of-Day Production
-        </button>
-        <button className="btn" onClick={() => onChangeTab('employees')}>
-          <Users size={16} /> Attendance
-        </button>
-        <button className="btn" onClick={() => onChangeTab('customers')}>
-          <ShoppingBag size={16} /> Collection
-        </button>
-        <button className="btn" onClick={() => onChangeTab('expenses')}>
-          <Plus size={16} /> Expense
-        </button>
-      </div>
-
       {activeTab === 'dashboard' && (
         <>
           <div className="kpi-grid">

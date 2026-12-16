@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   AlertTriangle,
+  Briefcase,
   Building2,
   Droplets,
   Factory,
@@ -12,7 +13,6 @@ import {
   Moon,
   Package,
   PieChart,
-  Plus,
   Receipt,
   Search,
   Settings,
@@ -23,6 +23,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import {
+  AssetItem,
   BusinessSale,
   BusinessTab,
   CropIssue,
@@ -37,10 +38,12 @@ import {
   LoanItem,
   ModuleId,
   ProductStock,
+  SavingItem,
   ShopProfile,
   ThemeMode,
 } from './types/app';
 import {
+  INITIAL_ASSETS,
   INITIAL_CYCLES,
   INITIAL_EMPLOYEES,
   INITIAL_HOME_TRANSACTIONS,
@@ -48,6 +51,7 @@ import {
   INITIAL_LANDS,
   INITIAL_LOANS,
   INITIAL_SALES,
+  INITIAL_SAVINGS,
   INITIAL_SHOPS,
   INITIAL_STOCK,
 } from './data/mockData';
@@ -60,9 +64,10 @@ import { SettingsModal } from './components/SettingsModal';
 
 const HOME_NAV: Array<{ id: HomeTab; label: string; icon: React.ReactNode }> = [
   { id: 'dashboard', label: 'Home Overview', icon: <LayoutDashboard size={17} /> },
-  { id: 'transactions', label: 'Transactions', icon: <Receipt size={17} /> },
+  { id: 'transactions', label: 'Income & Expense', icon: <Receipt size={17} /> },
   { id: 'loans', label: 'Loans', icon: <Landmark size={17} /> },
-  { id: 'savings', label: 'Savings & Accounts', icon: <Wallet size={17} /> },
+  { id: 'savings', label: 'Savings', icon: <Wallet size={17} /> },
+  { id: 'assets', label: 'Assets', icon: <Briefcase size={17} /> },
   { id: 'reports', label: 'Reports', icon: <PieChart size={17} /> },
 ];
 
@@ -98,12 +103,13 @@ export function App() {
   const [globalSearch, setGlobalSearch] = useState('');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
-  const [showQuickAdd, setShowQuickAdd] = useState(false);
   const [lastBackup, setLastBackup] = useState('15 Dec 2026, 09:30 AM');
 
   // Interactive static state
   const [transactions, setTransactions] = useState<HomeTransaction[]>(INITIAL_HOME_TRANSACTIONS);
   const [loans, setLoans] = useState<LoanItem[]>(INITIAL_LOANS);
+  const [savings, setSavings] = useState<SavingItem[]>(INITIAL_SAVINGS);
+  const [assets, setAssets] = useState<AssetItem[]>(INITIAL_ASSETS);
   const [stock, setStock] = useState<ProductStock[]>(INITIAL_STOCK);
   const [shops, setShops] = useState<ShopProfile[]>(INITIAL_SHOPS);
   const [sales, setSales] = useState<BusinessSale[]>(INITIAL_SALES);
@@ -131,12 +137,98 @@ export function App() {
     setTransactions((prev) => [{ ...tx, id: `ht-${Date.now()}` }, ...prev]);
   };
 
-  const handleToggleVoidTx = (id: string) => {
-    setTransactions((prev) => prev.map((t) => (t.id === id ? { ...t, voided: !t.voided } : t)));
+  const handleUpdateTransaction = (updated: HomeTransaction) => {
+    setTransactions((prev) => prev.map((t) => (t.id === updated.id ? updated : t)));
+  };
+
+  const handleDeleteTransaction = (id: string) => {
+    setTransactions((prev) => prev.filter((t) => t.id !== id));
   };
 
   const handleAddLoan = (loan: Omit<LoanItem, 'id'>) => {
     setLoans((prev) => [{ ...loan, id: `l-${Date.now()}` }, ...prev]);
+  };
+
+  const handleUpdateLoan = (updated: LoanItem) => {
+    setLoans((prev) => prev.map((l) => (l.id === updated.id ? updated : l)));
+  };
+
+  const handleDeleteLoan = (loanId: string) => {
+    setLoans((prev) => prev.filter((l) => l.id !== loanId));
+  };
+
+  const handleAddSaving = (saving: Omit<SavingItem, 'id'>) => {
+    setSavings((prev) => [{ ...saving, id: `sav-${Date.now()}` }, ...prev]);
+  };
+
+  const handleUpdateSaving = (updated: SavingItem) => {
+    setSavings((prev) => prev.map((s) => (s.id === updated.id ? updated : s)));
+  };
+
+  const handleDeleteSaving = (savingId: string) => {
+    setSavings((prev) => prev.filter((s) => s.id !== savingId));
+  };
+
+  const handleAddAsset = (asset: Omit<AssetItem, 'id'>) => {
+    setAssets((prev) => [{ ...asset, id: `ast-${Date.now()}` }, ...prev]);
+  };
+
+  const handleUpdateAsset = (updated: AssetItem) => {
+    setAssets((prev) => prev.map((a) => (a.id === updated.id ? updated : a)));
+  };
+
+  const handleDeleteAsset = (assetId: string) => {
+    setAssets((prev) => prev.filter((a) => a.id !== assetId));
+  };
+
+  const handlePaySavingManual = (savingId: string) => {
+    const target = savings.find((s) => s.id === savingId);
+    if (!target || target.amount <= 0) return;
+    setTransactions((prev) => [
+      {
+        id: `ht-sav-${Date.now()}`,
+        date: '2026-12-16',
+        kind: 'savings',
+        category: 'Savings',
+        subcategory: target.name,
+        account: 'Indian Bank',
+        amount: target.amount,
+        notes: `${target.type} manual saving`,
+      },
+      ...prev,
+    ]);
+    setSavings((prev) =>
+      prev.map((s) => (s.id === savingId ? { ...s, totalSaved: s.totalSaved + s.amount } : s))
+    );
+  };
+
+  const handlePayLoanManual = (loanId: string) => {
+    const target = loans.find((l) => l.id === loanId);
+    if (!target || target.nextDueAmount <= 0) return;
+    setTransactions((prev) => [
+      {
+        id: `ht-loan-${Date.now()}`,
+        date: '2026-12-16',
+        kind: 'loan',
+        category: 'Loan',
+        subcategory: target.lender,
+        account: 'Indian Bank',
+        amount: target.nextDueAmount,
+        notes: `${target.type} manual payment`,
+      },
+      ...prev,
+    ]);
+    setLoans((prev) =>
+      prev.map((l) =>
+        l.id === loanId
+          ? {
+              ...l,
+              interestPaidYtd: l.interestPaidYtd + l.nextDueAmount,
+              status: 'Active',
+            }
+          : l
+      )
+    );
   };
 
   const handleRecordLoanPayment = (loanId: string, principalPaid: number, interestPaid: number) => {
@@ -322,77 +414,67 @@ export function App() {
       </header>
 
       <div className="shell-body">
-        {/* Module Sidebar (hidden on Overview) */}
+        {/* Module Sidebar / Mobile Drawer (hidden on Overview) */}
         {module !== 'overview' && (
-          <aside className={`sidebar ${sidebarOpen ? 'open' : ''}`} aria-label="Module sections">
-            <div className="sidebar-heading">
-              {module === 'home'
-                ? t('home', lang)
-                : module === 'business'
-                  ? t('business', lang)
-                  : t('farm', lang)}
-            </div>
-            {currentNav.map((item) => (
-              <button
-                key={item.id}
-                className={`sidebar-item ${currentSubTab === item.id ? 'active' : ''}`}
-                onClick={() => setSubTab(item.id)}
-              >
-                {item.icon}
-                <span>{item.label}</span>
-              </button>
-            ))}
-            <div style={{ marginTop: 'auto', paddingTop: 12, borderTop: '1px solid var(--border)' }}>
-              <button className="sidebar-item" onClick={() => navigateModule('overview')}>
-                <LayoutDashboard size={17} />
-                <span>← {t('overview', lang)}</span>
-              </button>
-            </div>
-          </aside>
-        )}
-
-        <main className="main-area">
-          {/* Mobile sub-navigation pills */}
-          {module !== 'overview' && (
-            <div className="mobile-subnav">
+          <>
+            <div
+              className={`sidebar-backdrop ${sidebarOpen ? 'open' : ''}`}
+              onClick={() => setSidebarOpen(false)}
+            />
+            <aside className={`sidebar ${sidebarOpen ? 'open' : ''}`} aria-label="Module sections">
+              <div className="sidebar-heading">
+                {module === 'home'
+                  ? t('home', lang)
+                  : module === 'business'
+                    ? t('business', lang)
+                    : t('farm', lang)}
+              </div>
               {currentNav.map((item) => (
                 <button
                   key={item.id}
-                  className={`pill-btn ${currentSubTab === item.id ? 'active' : ''}`}
+                  className={`sidebar-item ${currentSubTab === item.id ? 'active' : ''}`}
                   onClick={() => setSubTab(item.id)}
                 >
-                  {item.label}
+                  {item.icon}
+                  <span>{item.label}</span>
                 </button>
               ))}
+              <div style={{ marginTop: 'auto', paddingTop: 12, borderTop: '1px solid var(--border)' }}>
+                <button className="sidebar-item" onClick={() => navigateModule('overview')}>
+                  <LayoutDashboard size={17} />
+                  <span>← {t('overview', lang)}</span>
+                </button>
+              </div>
+            </aside>
+          </>
+        )}
+
+        <main className="main-area">
+          {/* Global Date Filter Bar (hidden on Loans, Savings and Assets pages) */}
+          {!(module === 'home' && (homeTab === 'loans' || homeTab === 'savings' || homeTab === 'assets')) && (
+            <div className="context-bar">
+              <div className="date-pills" role="group" aria-label="Date filter">
+                {(
+                  [
+                    { id: 'today', label: 'Today', mobileLabel: 'Day' },
+                    { id: '7d', label: 'Last 7 days', mobileLabel: '1W' },
+                    { id: 'month', label: 'This Month', mobileLabel: '1M' },
+                    { id: 'year', label: 'Year', mobileLabel: '1Y' },
+                    { id: 'custom', label: 'Custom', mobileLabel: 'Custom' },
+                  ] as const
+                ).map((d) => (
+                  <button
+                    key={d.id}
+                    className={`pill-btn ${dateRange === d.id ? 'active' : ''}`}
+                    onClick={() => setDateRange(d.id)}
+                  >
+                    <span className="date-label-desktop">{d.label}</span>
+                    <span className="date-label-mobile">{d.mobileLabel}</span>
+                  </button>
+                ))}
+              </div>
             </div>
           )}
-
-          {/* Global Date Filter & Quick Add Bar */}
-          <div className="context-bar">
-            <div className="date-pills" role="group" aria-label="Date filter">
-              {(
-                [
-                  { id: 'today', label: 'Today' },
-                  { id: '7d', label: 'Last 7 days' },
-                  { id: 'month', label: 'This Month' },
-                  { id: 'year', label: 'Year' },
-                  { id: 'custom', label: 'Custom' },
-                ] as const
-              ).map((d) => (
-                <button
-                  key={d.id}
-                  className={`pill-btn ${dateRange === d.id ? 'active' : ''}`}
-                  onClick={() => setDateRange(d.id)}
-                >
-                  {d.label}
-                </button>
-              ))}
-            </div>
-
-            <button className="btn btn-primary" onClick={() => setShowQuickAdd(true)}>
-              <Plus size={16} /> Quick Add
-            </button>
-          </div>
 
           {/* Active Screen */}
           {module === 'overview' && (
@@ -401,9 +483,12 @@ export function App() {
               dateRange={dateRange}
               stock={stock}
               shops={shops}
+              loans={loans}
+              savings={savings}
+              assets={assets}
               totalLoanPrincipal={totalLoanPrincipal}
+              onPayLoanManual={handlePayLoanManual}
               onNavigateModule={navigateModule}
-              onOpenQuickAdd={() => setShowQuickAdd(true)}
             />
           )}
 
@@ -413,10 +498,23 @@ export function App() {
               onChangeTab={setHomeTab}
               transactions={transactions}
               onAddTransaction={handleAddTransaction}
-              onToggleVoidTx={handleToggleVoidTx}
+              onUpdateTransaction={handleUpdateTransaction}
+              onDeleteTransaction={handleDeleteTransaction}
               loans={loans}
               onAddLoan={handleAddLoan}
+              onUpdateLoan={handleUpdateLoan}
+              onDeleteLoan={handleDeleteLoan}
+              onPayLoanManual={handlePayLoanManual}
               onRecordLoanPayment={handleRecordLoanPayment}
+              savings={savings}
+              onAddSaving={handleAddSaving}
+              onUpdateSaving={handleUpdateSaving}
+              onDeleteSaving={handleDeleteSaving}
+              onPaySavingManual={handlePaySavingManual}
+              assets={assets}
+              onAddAsset={handleAddAsset}
+              onUpdateAsset={handleUpdateAsset}
+              onDeleteAsset={handleDeleteAsset}
               globalSearch={globalSearch}
             />
           )}
@@ -482,76 +580,6 @@ export function App() {
           <span>Farm</span>
         </button>
       </nav>
-
-      {/* Quick Add Launcher */}
-      {showQuickAdd && (
-        <div className="modal-backdrop" onClick={() => setShowQuickAdd(false)}>
-          <div className="modal-panel" style={{ maxWidth: 440 }} onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <h3 className="card-title">Quick Add</h3>
-              <button className="btn btn-sm" onClick={() => setShowQuickAdd(false)}>
-                Close
-              </button>
-            </div>
-            <div className="modal-body">
-              <button
-                className="btn"
-                onClick={() => {
-                  setShowQuickAdd(false);
-                  navigateModule('home', 'transactions');
-                }}
-              >
-                <Receipt size={17} /> Home Expense / Income
-              </button>
-              <button
-                className="btn"
-                onClick={() => {
-                  setShowQuickAdd(false);
-                  navigateModule('home', 'loans');
-                }}
-              >
-                <Landmark size={17} /> Loan Payment
-              </button>
-              <button
-                className="btn"
-                onClick={() => {
-                  setShowQuickAdd(false);
-                  navigateModule('business', 'sales');
-                }}
-              >
-                <ShoppingBag size={17} /> Business Sale / Collection
-              </button>
-              <button
-                className="btn"
-                onClick={() => {
-                  setShowQuickAdd(false);
-                  navigateModule('business', 'production');
-                }}
-              >
-                <Factory size={17} /> End-of-Day Production &amp; Packing
-              </button>
-              <button
-                className="btn"
-                onClick={() => {
-                  setShowQuickAdd(false);
-                  navigateModule('farm', 'harvest');
-                }}
-              >
-                <Sprout size={17} /> Farm Harvest &amp; Sell
-              </button>
-              <button
-                className="btn"
-                onClick={() => {
-                  setShowQuickAdd(false);
-                  navigateModule('farm', 'issues');
-                }}
-              >
-                <AlertTriangle size={17} /> Log Crop Issue
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Settings & Backup Modal */}
       {showSettings && (

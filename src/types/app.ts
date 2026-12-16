@@ -3,14 +3,14 @@ export type DateRangePreset = 'today' | '7d' | 'month' | 'year' | 'custom';
 export type ThemeMode = 'light' | 'dark';
 export type LangMode = 'en' | 'ta';
 
-export type HomeTab = 'dashboard' | 'transactions' | 'loans' | 'savings' | 'reports';
+export type HomeTab = 'dashboard' | 'transactions' | 'loans' | 'savings' | 'assets' | 'reports';
 export type BusinessTab = 'dashboard' | 'sales' | 'customers' | 'production' | 'employees' | 'expenses' | 'reports';
 export type FarmTab = 'dashboard' | 'lands' | 'cultivation' | 'harvest' | 'water' | 'issues' | 'reports';
 
 export interface HomeTransaction {
   id: string;
   date: string;
-  kind: 'income' | 'expense' | 'transfer';
+  kind: 'income' | 'expense' | 'loan' | 'savings';
   category: string;
   subcategory: string;
   account: string;
@@ -38,9 +38,65 @@ export interface LoanItem {
   maturityDate?: string;
   nextDueDate?: string;
   nextDueAmount: number;
+  paymentMode: 'Scheduled' | 'Manual';
+  scheduleDay?: number;
+  tenureMonths?: number;
+  goldWeightGrams?: number;
+  jewelleryDetails?: string;
+  shgGroup?: string;
+  shgSavingsAmount?: number;
+  thandalFrequency?: 'Daily' | 'Weekly' | 'Monthly';
+  upfrontDeduction?: number;
+  interestBasis?: 'Reducing' | 'Original';
   status: 'Active' | 'Due Soon' | 'Overdue (Auction Risk)' | 'Settled';
   interestPaidYtd: number;
   notes: string;
+}
+
+export type SavingType =
+  | 'Post Office'
+  | 'Bank'
+  | 'FD'
+  | 'RD'
+  | 'SIP'
+  | 'MF'
+  | 'Stocks'
+  | 'Gold'
+  | 'Chit Fund'
+  | 'Sangam'
+  | 'PF'
+  | 'Other';
+
+export type SavingMode = 'Scheduled' | 'Flexible' | 'Manual';
+
+export interface SavingItem {
+  id: string;
+  name: string;
+  type: SavingType;
+  mode: SavingMode;
+  amount: number;
+  totalSaved: number;
+  startDate: string;
+  endDate?: string;
+  interestRate?: string;
+  dueDayOfMonth?: number;
+  notes?: string;
+}
+
+export type AssetKind = 'Movable' | 'Non-Movable';
+export type AssetStatus = 'Free' | 'Loan';
+
+export interface AssetItem {
+  id: string;
+  name: string;
+  kind: AssetKind;
+  subType: string;
+  currentValue: number;
+  purchaseValue?: number;
+  purchaseDate?: string;
+  status: AssetStatus;
+  linkedLoanName?: string;
+  notes?: string;
 }
 
 export interface ProductStock {
